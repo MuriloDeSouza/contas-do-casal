@@ -59,7 +59,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media (min-width:640px){.grid.g4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .stat{display:flex;flex-direction:column;gap:2px;min-width:0}
 .stat .v{font-weight:600;font-size:1.15rem}
-.good{color:var(--good)}.bad{color:var(--bad)}.warnc{color:var(--warn)}
+.good{color:var(--good)}.vrc{color:var(--vr)}.bad{color:var(--bad)}.warnc{color:var(--warn)}
 .row{display:flex;justify-content:space-between;gap:12px;align-items:center;min-width:0}
 .row>*{min-width:0}
 .list{display:flex;flex-direction:column}
@@ -281,7 +281,7 @@ input.inl{width:110px;padding:6px 8px;text-align:right}
         <li><b>Divisão:</b> cada um paga a fração da renda do casal. CLT entra pelo líquido; PJ entra pelo valor recebido, integral.</li>
         <li><b>Vale-refeição:</b> não entra na renda. Cobre mercado e refeição; no acerto segue a opção acima.</li>
         <li><b>Projeção:</b> ritmo médio de gasto por dia neste ciclo × dias até o fim do ciclo, mais todas as fixas.</li>
-        <li><b>Visão individual:</b> sua renda menos sua parte da casa (já descontado o que seu VR cobre), seus gastos pessoais e sua parte dos objetivos.</li>
+        <li><b>Visão individual:</b> mostra o dinheiro (salário menos sua parte das fixas e dos gastos da casa, fixas pessoais e gastos pessoais no cartão e no débito) separado do VR, que tem conta própria. Tudo com o que já foi lançado, sem projeção.</li>
         <li><b>Acerto:</b> quando um transfere para o outro, registre em “Registrar acerto” e o saldo zera.</li>
         <li><b>Parcelado:</b> compra no cartão em 3x entra uma parcela por mês, cada uma na fatura em que vence.</li>
       </ul>
@@ -358,7 +358,7 @@ const gid=x=>x.orig||x.id;
 const DEFAJ={diaCiclo:5,vrModo:"pagamento",reservaLivre:0,vrRendaModo:"nao",vrRendaFixo:0};
 const S={ajustes:clone(DEFAJ),pessoas:clone(DEFP),fixas:[],objetivos:[],gastos:[],ciclos:{}};
 const IDS=["p1","p2"];
-const APP_VERSAO="1.1.0",APP_DATA="05/12/2026";
+const APP_VERSAO="1.2.0",APP_DATA="05/12/2026";
 let GF=(()=>{try{return localStorage.getItem("cc.gFiltro")||"todos"}catch(_){return "todos"}})();
 const passaGF=x=>GF==="todos"||x.quem===GF||(x.tipo==="acerto"&&x.para===GF);
 const pessoas=()=>IDS.map(id=>Object.assign({id},S.pessoas[id]));
@@ -494,8 +494,12 @@ function calc(){
     const renda=rendaDiv(p);
     const sobraI=renda-(parteProj-vrCob)-pessProj-fixPess-metaI;
     const vrUsadoI=sum(g.filter(x=>x.meio==="vr"&&x.quem===p.id));
-    return {p,renda,parteProj,vrCob,pess,pessConta,pessVr,pessProj,fixPess,metaI,sobraI,vrUsadoI,porDia:c.rest>0?sobraI/Math.max(c.rest,1):sobraI}});
-  return {cxOn,vrPessI,vrEstouro,c,GV,g,acertos,cart,cartTot,futCart,vrExtra,vrRes,VRm,vrPessUsado,R,VR,F,vrUsado,vrRest,mConta,mTot,oTot,mContaProj,oProj,metas,sobra,livre,porDia,totalComp,div,ind,mFut,oFut,modo}}
+    const fixMet=sum(fixC.filter(f=>f.metade),f=>fparte(f,share[i])),fixProp=sum(fixC.filter(f=>!f.metade),f=>fparte(f,share[i]));
+    const gParte=share[i]*totalComp,vrCasa=vrCount[i],pessDeb=pessConta-pessCart;
+    const dinSobra=renda-(fixMet+fixProp)-gParte+vrCasa-fixPess-pessCart-pessDeb-metaI;
+    return {p,renda,parteProj,vrCob,pess,pessConta,pessVr,pessProj,fixPess,metaI,sobraI,vrUsadoI,porDia:c.rest>0?sobraI/Math.max(c.rest,1):sobraI,
+      fixMet,fixProp,gParte,vrCasa,pessCart,pessDeb,dinSobra,dinDia:c.rest>0?dinSobra/c.rest:dinSobra}});
+  return {fixC,cxOn,vrPessI,vrEstouro,c,GV,g,acertos,cart,cartTot,futCart,vrExtra,vrRes,VRm,vrPessUsado,R,VR,F,vrUsado,vrRest,mConta,mTot,oTot,mContaProj,oProj,metas,sobra,livre,porDia,totalComp,div,ind,mFut,oFut,modo}}
 
 /* ---------- render ---------- */
 let view="mes",persp="casal";
@@ -552,8 +556,9 @@ function renderMes(k){
 }
 function mesCasal(k){
   const c=k.c,pd=k.porDia;
-  const stats="<div class='card'><div class='grid g4'>"+st("Renda do mês",brl(k.R))+st("Fixas",brl(k.F))+st("Gastos do mês até agora",brl(k.mTot+k.oTot+k.cartTot))+st("Sobra projetada",brl(k.sobra),k.sobra<0?"bad":"good")+"</div>"+
-    "<div class='sub'>Sobra projetada = renda − fixas − faturas do cartão do mês − outros gastos, mantendo o ritmo até "+dm(new Date(c.fim-DAY))+". O VR não entra na renda.</div></div>";
+  const fCasa=sum(k.fixC),fPess=k.F-fCasa,gDin=k.mConta+k.oTot+k.cartTot,gVr=k.vrUsado+k.vrPessUsado;
+  const stats="<div class='card'><h2>Dinheiro do casal neste mês</h2><div class='grid g4'>"+st("Salários",brl(k.R))+st("Fixas",brl(k.F))+st("Gastos em dinheiro até agora",brl(gDin))+st("Sobra em dinheiro até agora",brl(k.livre),k.livre<0?"bad":"good")+"</div>"+
+    "<div class='sub'>Fixas = "+brl(fCasa)+" da casa"+(fPess>0.004?" + "+brl(fPess)+" pessoais":"")+". Gastos em dinheiro = débito, Pix, dinheiro e faturas de cartão que vencem neste mês. O VR fica separado: "+brl(gVr)+" usados no VR neste mês, no card do vale-refeição.</div></div>";
   const prox=pessoas().map(p=>"<span>"+dot(p.id)+esc(first(p.nome))+": "+dm(proxPag(p))+"</span>").join(" &nbsp; ");
   const dia="<div class='card hero'><h3>Ainda dá para gastar por dia</h3><div class='big "+(pd<0?"bad":"")+"'>"+brl(pd)+"</div>"+
     "<div class='sub'>Pelos próximos "+k.c.rest+(k.c.rest===1?" dia":" dias")+", já descontadas as fixas, os gastos lançados e "+brl(k.metas)+" para os objetivos.</div><div class='sub'>Próximo salário · "+prox+"</div></div>";
@@ -650,12 +655,12 @@ function vrCard(k){if(k.VR<=0)return "";
     const casaUsado=k.vrUsado,lim=k.VRm;
     return "<div class='card'><div class='row'><h2>Vale-refeição</h2><span class='pill vr'>recebe "+brl(k.VR)+"</span></div>"+
       "<div><div class='row'><b>Limite para o mercado da casa</b><span class='sub'>"+brl(casaUsado)+" de "+brl(lim)+"</span></div><div class='prog'><span style='width:"+(lim>0?Math.min(casaUsado/lim*100,100):100).toFixed(1)+"%;background:"+(casaUsado>lim?"var(--bad)":"var(--accent)")+"'></span></div>"+
-      "<div class='grid' style='margin-top:8px'>"+st("Resta para o mercado",brl(Math.max(lim-casaUsado,0)),casaUsado>lim?"bad":"")+st("Previsão do mercado no mês",brl(futM))+"</div></div>"+
-      "<div class='sub'>Limite = VR recebido "+brl(k.VR)+" − "+brl(k.vrRes)+" separados nas caixas do VR"+(k.vrEstouro.some(v=>v>0.004)?" − "+brl(k.vrEstouro.reduce((x,y)=>x+y,0))+" que passaram da caixa":"")+". "+(futM>lim?"No ritmo atual, "+brl(futM-lim)+" do mercado deve passar do limite e sair da conta.":"No ritmo atual, o mercado cabe no limite.")+"</div></div>"}
+      "<div class='grid' style='margin-top:8px'>"+st("Usado no mercado da casa",brl(casaUsado))+st(casaUsado>lim?"Passou do limite":"Resta para o mercado",brl(Math.abs(lim-casaUsado)),casaUsado>lim?"bad":"good")+"</div></div>"+
+      "<div class='sub'>Limite = VR recebido "+brl(k.VR)+" − "+brl(k.vrRes)+" separados nas caixas do VR"+(k.vrEstouro.some(v=>v>0.004)?" − "+brl(k.vrEstouro.reduce((x,y)=>x+y,0))+" que passaram da caixa":"")+"."+(casaUsado>lim?" O que passou do limite sai do dinheiro.":"")+"</div></div>"}
   return "<div class='card'><div class='row'><h2>Vale-refeição</h2><span class='pill vr'>só mercado e refeição</span></div>"+
     "<div class='prog'><span style='width:"+Math.min(k.vrUsado/k.VR*100,100).toFixed(1)+"%;background:var(--vr)'></span></div>"+
     "<div class='grid'>"+st("Usado",brl(k.vrUsado))+st("Resta",brl(k.vrRest))+"</div>"+
-    "<div class='sub'>No ritmo atual, mercado e refeição devem somar "+brl(futM)+" no ciclo. "+(futM>k.VR?brl(futM-k.VR)+" disso deve sair da conta.":"O VR deve cobrir tudo.")+"</div></div>"}
+    "<div class='sub'>O VR só paga mercado e refeição e fica fora da conta do dinheiro.</div></div>"}
 function fixasPend(k,quem){const c=k.c;
   const fixC=S.fixas.filter(f=>f.compartilhada!==false),t=transf(k,fixC,c).find(x=>x.d.p.id===quem),o=k.div.find(x=>x.p.id!==quem).p;
   const fx=S.fixas.filter(f=>f.compartilhada===false&&f.quem===quem).map(f=>({f,v:vencNoCiclo(f,c),paga:fixaPaga(f,c)})).sort((a,b)=>a.v-b.v);
@@ -664,18 +669,33 @@ function fixasPend(k,quem){const c=k.c;
     (fx.length?"<h3>Fixas pessoais</h3><div class='list'>"+fx.map(x=>"<div class='item'><div class='grow'><div class='t'>"+esc(x.f.nome)+"</div><div class='m'>vence "+dm(x.v)+"</div></div>"+statusPill(x.v,x.paga,c.hoje)+"<b>"+brl(x.f.valor)+"</b></div>").join("")+"</div>":"")+"</div>"}
 function mesPessoa(k,me){
   const p=me.p,d=k.div.find(x=>x.p.id===p.id),nm=esc(first(p.nome));
-  const hero="<div class='card hero'><h3>Sobra prevista para "+nm+" neste ciclo</h3><div class='big "+(me.sobraI<0?"bad":"")+"'>"+brl(me.sobraI)+"</div>"+
-    "<div class='sub'>"+brl(me.porDia)+" por dia nos "+k.c.rest+" dias que faltam. Próximo salário: "+dm(proxPag(p))+".</div></div>";
-  const lines=[["Salário",me.renda,""],["Parte da casa (projeção)",-me.parteProj,""],["Mercado da casa pago com seu VR",me.vrCob,"vr"],["Fixas pessoais",-me.fixPess,""],["Gastos pessoais (projeção)",-me.pessProj,""],["Parte dos objetivos",-me.metaI,""]].filter(l=>l[0]==="Renda considerada"||Math.abs(l[1])>0.004);
-  const conta="<div class='card'><h2>Conta de "+nm+"</h2><div class='list'>"+lines.map(l=>"<div class='item'><div class='grow'>"+l[0]+(l[2]==="vr"?" <span class='pill vr'>VR</span>":"")+"</div><b class='"+(l[1]<0?"":"good")+"'>"+(l[1]<0?"− ":"+ ")+brl(Math.abs(l[1]))+"</b></div>").join("")+
-    "<div class='item'><div class='grow'><b>Sobra prevista</b></div><b class='"+(me.sobraI<0?"bad":"good")+"'>"+brl(me.sobraI)+"</b></div></div>"+
-    "<div class='sub'>Parte da casa = "+pct(d.share)+" das fixas e gastos divididos do ciclo"+(S.fixas.some(f=>f.metade&&f.compartilhada!==false)?" (metade nas fixas 50/50).":".")+(k.vrExtra[d.i]>0?" Para a divisão, a renda de "+nm+" conta como "+brl(me.renda+k.vrExtra[d.i])+" (salário + "+brl(k.vrExtra[d.i])+" do VR das refeições).":"")+"</div></div>";
+  const hero="<div class='card hero'><h3>Sobra em dinheiro de "+nm+" até agora</h3><div class='big "+(me.dinSobra<0?"bad":"")+"'>"+brl(me.dinSobra)+"</div>"+
+    "<div class='sub'>Do salário, depois da parte da casa, das fixas pessoais e dos gastos lançados. O VR não entra aqui. Dá "+brl(me.dinDia)+" por dia nos "+k.c.rest+" dias que faltam. Próximo salário: "+dm(proxPag(p))+".</div></div>";
+  const ln=(t,v,sub,cls)=>"<div class='item'><div class='grow'>"+t+(sub?"<div class='m'>"+sub+"</div>":"")+"</div><b class='"+(cls||(v<0?"":"good"))+"'>"+(v<0?"− ":"+ ")+brl(Math.abs(v))+"</b></div>";
+  const temMet=me.fixMet>0.004,temProp=me.fixProp>0.004;
+  const fixSub=(temMet?brl(me.fixMet)+" nas fixas 50/50":"")+(temMet&&temProp?" + ":"")+(temProp?brl(me.fixProp)+" nas proporcionais ("+pct(d.share)+")":"");
+  const linhas=[ln("Salário",me.renda),
+    ln("Parte das fixas da casa",-(me.fixMet+me.fixProp),fixSub),
+    Math.abs(me.gParte)>0.004?ln("Parte dos gastos divididos da casa",-me.gParte,pct(d.share)+" de "+brl(k.totalComp)+" lançados. Quem pagou a mais recebe no acerto."):"",
+    me.vrCasa>0.004?ln("Gastos da casa pagos com seu VR",me.vrCasa,"Saíram do VR, não do salário. Contam como pagamento seu no acerto.","vrc"):"",
+    me.fixPess>0.004?ln("Fixas pessoais",-me.fixPess):"",
+    me.pessCart>0.004?ln("Gastos pessoais no cartão",-me.pessCart,p.cartaoVenc?"Fatura que vence dia "+(p.cartaoVenc|0)+" deste mês":""):"",
+    me.pessDeb>0.004?ln("Gastos pessoais no débito, Pix ou dinheiro",-me.pessDeb):"",
+    me.metaI>0.004?ln("Parte dos objetivos",-me.metaI):""].join("");
+  const conta="<div class='card'><h2>Dinheiro de "+nm+"</h2><div class='list'>"+linhas+
+    "<div class='item'><div class='grow'><b>Sobra em dinheiro</b></div><b class='"+(me.dinSobra<0?"bad":"good")+"'>"+brl(me.dinSobra)+"</b></div></div>"+
+    "<div class='sub'>A proporção de "+pct(d.share)+" vem de "+(k.vrExtra[d.i]>0?brl(me.renda)+" de salário + "+brl(k.vrExtra[d.i])+" do VR das refeições = "+brl(me.renda+k.vrExtra[d.i]):brl(me.renda)+" de renda")+", de um total de "+brl(sum(k.div,x=>x.p?rendaDiv(x.p)+k.vrExtra[x.i]:0))+" do casal.</div></div>";
   const ac="<div class='card'><h2>Nos gastos lançados da casa</h2><div class='grid'>"+st("Já pagou",brl(d.pago))+st("Parte justa até agora",brl(d.parte))+"</div><div class='"+(d.saldo<-0.5?"bad":"good")+"'>"+(d.saldo<-0.5?nm+" deve "+brl(-d.saldo)+" para o casal.":d.saldo>0.5?nm+" tem "+brl(d.saldo)+" a receber.":"Está em dia.")+"</div></div>";
   const ve=k.vrExtra[d.i];
   const vr=k.cxOn[d.i]?caixaVrCard(k,p.id):ve>0?"<div class='card'><div class='row'><h2>Vale-refeição de "+nm+"</h2><span class='pill vr'>refeições "+brl(ve)+"</span></div><div class='prog'><span style='width:"+Math.min(me.pessVr/ve*100,100).toFixed(1)+"%;background:"+(me.pessVr>ve?"var(--bad)":"var(--vr)")+"'></span></div><div class='grid'>"+st("Usado em refeições",brl(me.pessVr))+st("Resta",brl(Math.max(ve-me.pessVr,0)),me.pessVr>ve?"bad":"")+"</div><div class='sub'>Esses "+brl(ve)+" entram na sua renda e só servem para as suas refeições. O restante do VR ("+brl(Math.max(num(p.vr)-ve,0))+") é o limite do mercado da casa, na visão Casal.</div></div>":num(p.vr)>0?"<div class='card'><div class='row'><h2>Vale-refeição de "+nm+"</h2><span class='pill vr'>VR</span></div><div class='prog'><span style='width:"+Math.min(me.vrUsadoI/num(p.vr)*100,100).toFixed(1)+"%;background:var(--vr)'></span></div><div class='grid'>"+st("Usado",brl(me.vrUsadoI))+st("Resta",brl(Math.max(num(p.vr)-me.vrUsadoI,0)))+"</div></div>":"";
   const pl=me.pess.slice().sort((a,b)=>(b.data||"").localeCompare(a.data||""));
-  const pess="<div class='card'><div class='row'><h2>Gastos pessoais</h2><span class='sub'>"+brl(me.pessConta+me.pessVr)+"</span></div>"+(pl.length?"<div class='list'>"+pl.map(x=>"<div class='item'><div class='grow'><div class='t'>"+esc(x.desc)+"</div><div class='m'>"+dm(parseD(x.data))+" · "+esc(catName(x.categoria))+"</div></div>"+(x.meio==="vr"?"<span class='pill vr'>VR</span>":"")+"<b>"+brl(x.valor)+"</b></div>").join("")+"</div>":"<div class='empty'>Nenhum gasto pessoal neste ciclo. Ao lançar, marque “Só de quem pagou”.</div>")+"</div>";
-  return hero+conta+ac+cartaoCard(k,p.id)+vr+pess+fixasPend(k,p.id);
+  const item=x=>"<div class='item'><div class='grow'><div class='t'>"+esc(x.desc)+"</div><div class='m'>"+dm(parseD(x.dataCompra||x.data))+" · "+esc(catName(x.categoria))+"</div></div>"+(x.meio==="cartao"?"<span class='pill next'>cartão</span>":x.meio==="vr"?"<span class='pill vr'>VR</span>":"<span class='pill mute'>débito</span>")+"<b>"+brl(x.valor)+"</b></div>";
+  const din=pl.filter(x=>x.meio!=="vr"),vrl=pl.filter(x=>x.meio==="vr");
+  const pess="<div class='card'><div class='row'><h2>Gastos pessoais em dinheiro</h2><span class='sub'>"+brl(me.pessConta)+"</span></div>"+
+    (din.length?"<div class='sub'>Cartão "+brl(me.pessCart)+" · débito, Pix e dinheiro "+brl(me.pessDeb)+"</div><div class='list'>"+din.map(item).join("")+"</div>":"<div class='empty'>Nenhum gasto pessoal em dinheiro neste mês.</div>")+"</div>"+
+    (!k.cxOn[d.i]&&(vrl.length||num(p.vr)>0)?"<div class='card'><div class='row'><h2>Gastos pessoais no VR</h2><span class='sub'>"+brl(me.pessVr)+"</span></div>"+
+    (vrl.length?"<div class='sub'>Saem do vale-refeição, não do salário.</div><div class='list'>"+vrl.map(item).join("")+"</div>":"<div class='empty'>Nenhum gasto pessoal no VR neste mês.</div>")+"</div>":"");
+  return hero+conta+vr+(num(p.vr)>0?vrCard(k):"")+ac+pess+cartaoCard(k,p.id)+fixasPend(k,p.id);
 }
 function chart(k){
   const c=k.c,W=600,H=190,L=8,Rr=8,T=14,B=26;
