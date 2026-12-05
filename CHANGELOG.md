@@ -3,6 +3,12 @@
 Cada versão publicada fica guardada no GitHub numa branch própria (`versao/vX.Y.Z`).
 A versão em uso aparece no app, no fim da aba **Rendas e ajustes**.
 
+## v1.4.0 — 05/12/2026
+- **Mês, visão Casal:** novo quadro "Fechamento do mês" com colunas Murilo, Raíssa e Casa: salário, fixas da casa 50/50, fixas proporcionais, fixas pessoais (separadas), fatura do cartão deste mês, débito/Pix, acerto dos gastos divididos, sobra depois de pagar tudo e o que já está na próxima fatura. Embaixo, o VR: separado, gasto, resta e mercado da casa pago com VR.
+- Saíram da visão Casal: os quadros genéricos, "Ainda dá para gastar por dia" e a caixa do VR (que continua na aba de cada pessoa).
+- **Mês, visão de cada pessoa:** a fatura do cartão aparece inteira (bate com o banco), dizendo quanto é pessoal e quanto é de gastos divididos; o acerto vira uma linha "a receber"/"a pagar". Cada linha mostra o % do salário.
+- **Fixas:** lista separada em Fixas da casa (com total 50/50 e proporcional), Fixas pessoais do Murilo e da Raíssa.
+
 ## v1.3.0 — 05/12/2026
 - **Lançar gasto:** segundo filtro, junto com o de pessoa: Tudo, Dividido, Pessoal e VR, cada um com o total. Dividido e Pessoal são os gastos em dinheiro (cartão, débito, Pix); VR reúne tudo que saiu do vale-refeição, inclusive o mercado da casa.
 - **Cartão:** "Já na próxima fatura" agora soma todas as parcelas já lançadas, inclusive de compras de meses anteriores (ex.: colchão 3x + ventilador 2x). A lista "No cartão, para as próximas faturas" também.
