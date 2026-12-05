@@ -1,0 +1,16 @@
+{
+  "name": "Contas do Casal",
+  "short_name": "Contas",
+  "description": "Divisão das contas da casa proporcional à renda de cada um.",
+  "lang": "pt-BR",
+  "start_url": "./#mes",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f3",
+  "theme_color": "#1d6b58",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
