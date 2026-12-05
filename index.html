@@ -182,6 +182,7 @@ input.inl{width:110px;padding:6px 8px;text-align:right}
     <div id="gCaixa" class="view"></div>
     <div class="card">
       <div class="row"><h2>Gastos deste ciclo</h2><span class="sub" id="gTotal"></span></div>
+      <div class="seg" id="gFiltro" style="margin:2px 0 10px"></div>
       <div class="list" id="gLista"></div>
     </div>
     <div class="card" id="gFut" hidden>
@@ -294,6 +295,7 @@ input.inl{width:110px;padding:6px 8px;text-align:right}
       <textarea id="bkTxt" rows="4" style="width:100%;font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface);color:var(--ink)" placeholder="O backup aparece aqui. Para importar, cole um backup e toque em Importar."></textarea>
       <div class="btnrow"><button type="button" class="btn" id="bkImportar">Importar backup colado</button></div>
     </div>
+    <p class="sub" id="appVersao" style="text-align:center;margin:4px 0 0"></p>
   </section>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -356,6 +358,9 @@ const gid=x=>x.orig||x.id;
 const DEFAJ={diaCiclo:5,vrModo:"pagamento",reservaLivre:0,vrRendaModo:"nao",vrRendaFixo:0};
 const S={ajustes:clone(DEFAJ),pessoas:clone(DEFP),fixas:[],objetivos:[],gastos:[],ciclos:{}};
 const IDS=["p1","p2"];
+const APP_VERSAO="1.1.0",APP_DATA="05/12/2026";
+let GF=(()=>{try{return localStorage.getItem("cc.gFiltro")||"todos"}catch(_){return "todos"}})();
+const passaGF=x=>GF==="todos"||x.quem===GF||(x.tipo==="acerto"&&x.para===GF);
 const pessoas=()=>IDS.map(id=>Object.assign({id},S.pessoas[id]));
 const P=id=>Object.assign({id},S.pessoas[id]||S.pessoas.p1);
 const first=n=>String(n||"").trim().split(/\s+/)[0]||n;
@@ -731,14 +736,19 @@ function renderGForm(){
 function renderLancar(k){
   renderGForm();
   $("#gCaixa").innerHTML=IDS.map(id=>caixaVrCard(k,id)).join("");
-  const list=k.GV.filter(x=>k.g.includes(x)||k.acertos.includes(x)).sort((a,b)=>(b.data||"").localeCompare(a.data||"")||(b.criado||0)-(a.criado||0));
-  $("#gTotal").textContent=brl(sum(k.g));
+  const todos=k.GV.filter(x=>k.g.includes(x)||k.acertos.includes(x));
+  if(GF!=="todos"&&!IDS.includes(GF))GF="todos";
+  const nGF=id=>todos.filter(x=>x.tipo!=="acerto"&&x.quem===id).length;
+  $("#gFiltro").innerHTML=segHTML([{k:"todos",n:"Todos ("+todos.filter(x=>x.tipo!=="acerto").length+")"}].concat(pessoas().map(p=>({k:p.id,h:dot(p.id)+esc(first(p.nome))+" ("+nGF(p.id)+")"}))),GF,"gfiltro");
+  const list=todos.filter(passaGF).sort((a,b)=>(b.data||"").localeCompare(a.data||"")||(b.criado||0)-(a.criado||0));
+  const gF=k.g.filter(passaGF);
+  $("#gTotal").textContent=GF==="todos"?brl(sum(k.g)):first(P(GF).nome)+" pagou "+brl(sum(gF))+" de "+brl(sum(k.g));
   $("#gLista").innerHTML=list.length?list.map(x=>{
     if(x.tipo==="acerto")return "<div class='item gi'><div class='grow'><div class='t'>Acerto: "+esc(first(P(x.quem).nome))+" → "+esc(first(P(x.para).nome))+"</div><div class='m'>"+dm(parseD(x.data))+"</div></div><span class='pill mute'>transferência</span><b>"+brl(x.valor)+"</b><div class='acts'><button class='x' data-del-g='"+esc(x.id)+"'>Apagar</button></div></div>";
     return "<div class='item gi'><div class='grow'><div class='t'>"+esc(x.desc)+"</div><div class='m'>"+dot(x.quem)+esc(first(P(x.quem).nome))+" pagou · "+(x.parc?"comprou "+dm(parseD(x.dataCompra))+" · "+x.parcelas+"x, total "+brl(x.valorTotal):dm(parseD(x.data)))+" · "+esc(catName(x.categoria))+"</div></div>"+
     "<div style='display:flex;gap:6px;flex-wrap:wrap'>"+(x.meio==="vr"?"<span class='pill vr'>VR</span>":"")+(x.meio==="cartao"?"<span class='pill next'>cartão"+(fatura(x)?" · vence "+dm(fatura(x)):"")+"</span>":"")+(x.compartilhado===false?"<span class='pill mute'>pessoal</span>":"<span class='pill ok'>dividido</span>")+"</div><b>"+brl(x.valor)+"</b>"+
-    "<div class='acts'><button class='x' data-edit-g='"+esc(gid(x))+"'>Editar</button><button class='x' data-del-g='"+esc(gid(x))+"'>"+(x.parc?"Apagar compra":"Apagar")+"</button></div></div>"}).join(""):"<div class='empty'>Nenhum gasto lançado neste ciclo ainda.</div>";
-  const fc=k.futCart.slice().sort((a,b)=>(+fatura(a)-+fatura(b))||(b.data||"").localeCompare(a.data||""));
+    "<div class='acts'><button class='x' data-edit-g='"+esc(gid(x))+"'>Editar</button><button class='x' data-del-g='"+esc(gid(x))+"'>"+(x.parc?"Apagar compra":"Apagar")+"</button></div></div>"}).join(""):"<div class='empty'>"+(GF==="todos"?"Nenhum gasto lançado neste ciclo ainda.":"Nenhum gasto de "+esc(first(P(GF).nome))+" neste ciclo.")+"</div>";
+  const fc=k.futCart.filter(passaGF).sort((a,b)=>(+fatura(a)-+fatura(b))||(b.data||"").localeCompare(a.data||""));
   $("#gFut").hidden=!fc.length;
   $("#gFutLista").innerHTML=fc.map(x=>"<div class='item gi'><div class='grow'><div class='t'>"+esc(x.desc)+"</div><div class='m'>"+dot(x.quem)+esc(first(P(x.quem).nome))+" · comprou "+dm(parseD(x.dataCompra||x.data))+(x.parc?" · "+x.parcelas+"x, total "+brl(x.valorTotal):"")+" · "+esc(catName(x.categoria))+"</div></div><span class='pill next'>vence "+dm(fatura(x))+"</span>"+(x.compartilhado===false?"<span class='pill mute'>pessoal</span>":"<span class='pill ok'>dividido</span>")+"<b>"+brl(x.valor)+"</b><div class='acts'><button class='x' data-edit-g='"+esc(gid(x))+"'>Editar</button><button class='x' data-del-g='"+esc(gid(x))+"'>"+(x.parc?"Apagar compra":"Apagar")+"</button></div></div>").join("");
   $("#gFutTotal").textContent=brl(sum(fc));
@@ -879,6 +889,7 @@ document.addEventListener("click",async e=>{
   if(ds.gcat){G.cat=ds.gcat;if(!isVrCat(G.cat))G.meio="conta";return renderGForm()}
   if(ds.gmeio){G.meio=ds.gmeio;if(G.meio==="vr"&&!(num(P(G.quem).vr)>0)){const q=quemVr();if(q)G.quem=q.id}return renderGForm()}
   if(ds.gquem){G.quem=ds.gquem;return renderGForm()}
+  if(ds.gfiltro){GF=ds.gfiltro;try{localStorage.setItem("cc.gFiltro",GF)}catch(_){}return renderLancar(calc())}
   if(ds.gcomp){G.comp=ds.gcomp==="1";return renderGForm()}
   if(ds.gpv){const v=money($("#gValor").value),n=G.parc;if(v>0&&n>1&&ds.gpv!==G.pv)$("#gValor").value=fmtIn(ds.gpv==="parcela"?valoresParc(v,n)[n-1]:Math.round(v*n*100)/100);G.pv=ds.gpv;return parcHint()}
   if(ds.xquem){X.quem=ds.xquem;return renderXForm()}
@@ -940,6 +951,7 @@ document.addEventListener("submit",async e=>{const f=e.target;if(!f.dataset.dep)
   await write("objetivos",o.id,{guardado:Math.round((num(o.guardado)+v)*100)/100},{merge:true,ok:brl(v)+" somado em "+o.nome})});
 
 /* ---------- backup ---------- */
+$("#appVersao").textContent="Contas do Casal · versão "+APP_VERSAO+" ("+APP_DATA+")";
 function backupObj(){return {app:"contas-do-casal",versao:1,gerado:new Date().toISOString(),dados:{ajustes:S.ajustes,pessoas:S.pessoas,fixas:S.fixas,objetivos:S.objetivos,gastos:S.gastos,ciclos:S.ciclos||{}}}}
 function hojeISO(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 let dlNs;const dlApi=()=>dlNs!==undefined?Promise.resolve(dlNs):(window.claude&&window.claude.use?window.claude.use("downloads").catch(()=>null):Promise.resolve(null)).then(x=>dlNs=x);
