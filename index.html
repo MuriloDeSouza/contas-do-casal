@@ -182,12 +182,13 @@ input.inl{width:110px;padding:6px 8px;text-align:right}
     <div id="gCaixa" class="view"></div>
     <div class="card">
       <div class="row"><h2>Gastos deste ciclo</h2><span class="sub" id="gTotal"></span></div>
-      <div class="seg" id="gFiltro" style="margin:2px 0 10px"></div>
+      <div class="seg" id="gFiltro" style="margin:2px 0 6px"></div>
+      <div class="seg" id="gFiltroT" style="margin:0 0 10px"></div>
       <div class="list" id="gLista"></div>
     </div>
     <div class="card" id="gFut" hidden>
       <div class="row"><h2>No cartão, para as próximas faturas</h2><span class="sub" id="gFutTotal"></span></div>
-      <p class="sub" style="margin:0">Compras feitas neste mês que só vão ser cobradas depois. Elas aparecem no mês em que a fatura vence.</p>
+      <p class="sub" style="margin:0">Compras e parcelas já lançadas que vão ser cobradas nas próximas faturas (inclusive parcelas de compras de meses anteriores). Elas aparecem no mês em que a fatura vence.</p>
       <div class="list" id="gFutLista"></div>
     </div>
   </section>
@@ -358,9 +359,12 @@ const gid=x=>x.orig||x.id;
 const DEFAJ={diaCiclo:5,vrModo:"pagamento",reservaLivre:0,vrRendaModo:"nao",vrRendaFixo:0};
 const S={ajustes:clone(DEFAJ),pessoas:clone(DEFP),fixas:[],objetivos:[],gastos:[],ciclos:{}};
 const IDS=["p1","p2"];
-const APP_VERSAO="1.2.0",APP_DATA="05/12/2026";
+const APP_VERSAO="1.3.0",APP_DATA="05/12/2026";
 let GF=(()=>{try{return localStorage.getItem("cc.gFiltro")||"todos"}catch(_){return "todos"}})();
-const passaGF=x=>GF==="todos"||x.quem===GF||(x.tipo==="acerto"&&x.para===GF);
+let GT=(()=>{try{return localStorage.getItem("cc.gFiltroT")||"tudo"}catch(_){return "tudo"}})();
+const tipoG=x=>x.tipo==="acerto"?"acerto":x.meio==="vr"?"vr":x.compartilhado===false?"pessoal":"dividido";
+const passaGP=x=>GF==="todos"||x.quem===GF||(x.tipo==="acerto"&&x.para===GF);
+const passaGF=x=>passaGP(x)&&(GT==="tudo"||tipoG(x)===GT);
 const pessoas=()=>IDS.map(id=>Object.assign({id},S.pessoas[id]));
 const P=id=>Object.assign({id},S.pessoas[id]||S.pessoas.p1);
 const first=n=>String(n||"").trim().split(/\s+/)[0]||n;
@@ -439,7 +443,7 @@ function calc(){
   const c=ciclo(),ps=pessoas();
   const GV=expandir(S.gastos);
   const all=GV.filter(x=>{const d=parseD(efData(x));return d>=c.ini&&d<c.fim});
-  const futCart=GV.filter(x=>{if(x.meio!=="cartao")return false;const d=parseD(x.dataCompra||x.data),e=parseD(efData(x));return d>=c.ini&&d<c.fim&&e>=c.fim});
+  const futCart=GV.filter(x=>{if(x.meio!=="cartao")return false;const d=parseD(x.dataCompra||x.data),e=parseD(efData(x));return d<c.fim&&e>=c.fim});
   const acertos=all.filter(x=>x.tipo==="acerto"),g=all.filter(x=>x.tipo!=="acerto");
   const R=sum(ps,rendaDiv),VR=sum(ps,p=>num(p.vr)),F=sum(S.fixas);
   const vrExtra=ps.map(p=>{const vr=num(p.vr);if(!(vr>0))return 0;const m=S.ajustes.vrRendaModo||"nao";
@@ -617,7 +621,16 @@ function acertoCard(k){
   const owe=(dev&&cred)?(()=>{const v=Math.round(Math.min(-dev.saldo,cred.saldo)*100)/100;
     return "<div class='owe'><div><div class='sub'>"+dot(dev.p.id)+esc(first(dev.p.nome))+" transfere para "+dot(cred.p.id)+esc(first(cred.p.nome))+"</div><div class='amt'>"+brl(v)+"</div></div><button class='btn' data-acerto='"+dev.p.id+":"+cred.p.id+":"+v+"'>Registrar acerto</button></div>"})()
     :"<div class='owe'><div><div class='sub'>Acerto dos gastos</div><div class='amt good'>Vocês estão quites</div></div></div>";
-  return "<div class='card'><h2>3. Acerto entre vocês</h2><div class='sub'>Só os gastos lançados. As fixas já ficam acertadas pelo Pix proporcional. Positivo: pagou mais que a parte. Negativo: pagou menos.</div>"+tbl+owe+"</div>";
+  const [A,B]=k.div,nA=esc(first(A.p.nome)),nB=esc(first(B.p.nome));
+  const itens=k.g.filter(x=>x.compartilhado!==false&&(x.meio!=="vr"||k.modo==="pagamento")).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
+  const td="style='text-align:right;padding:4px 0 4px 8px;white-space:nowrap'";
+  const det=itens.length?"<details><summary class='sub' style='cursor:pointer'>Ver gasto por gasto ("+itens.length+")</summary><div style='overflow-x:auto'><table style='width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px'><thead><tr><th style='text-align:left;font-weight:600'>Gasto</th><th "+td+">Quem pagou</th><th "+td+">"+dot(A.p.id)+nA+" "+pct(A.share)+"</th><th "+td+">"+dot(B.p.id)+nB+" "+pct(B.share)+"</th></tr></thead><tbody>"+
+    itens.map(x=>"<tr style='border-top:1px solid var(--line)'><td style='padding:4px 0'>"+esc(x.desc)+"<div class='m'>"+brl(x.valor)+(x.meio==="vr"?" · <span class='pill vr'>VR</span>":x.meio==="cartao"?" · cartão":"")+"</div></td><td "+td+">"+dot(x.quem)+esc(first(P(x.quem).nome))+"</td><td "+td+">"+brl(x.valor*A.share)+"</td><td "+td+">"+brl(x.valor*B.share)+"</td></tr>").join("")+
+    "<tr style='border-top:2px solid var(--line);font-weight:600'><td style='padding:4px 0'>Total "+brl(k.totalComp)+"</td><td "+td+"></td><td "+td+">"+brl(A.parte)+"</td><td "+td+">"+brl(B.parte)+"</td></tr></tbody></table></div></details>":"";
+  const pagoPor=(d,o)=>sum(itens.filter(x=>x.quem===o.p.id))*d.share;
+  const expl=(dev&&cred)?"<div class='sub'>Como chega nesse valor: "+esc(first(dev.p.nome))+" deve "+pct(dev.share)+" dos gastos que "+esc(first(cred.p.nome))+" pagou ("+brl(pagoPor(dev,cred))+") menos "+pct(cred.share)+" dos gastos que "+esc(first(dev.p.nome))+" pagou ("+brl(pagoPor(cred,dev))+")"+(linhas.some(l=>Math.abs(l.ac)>0.004)?", descontando os acertos já feitos":"")+".</div>":"";
+  const vrTxt=k.modo==="pagamento"&&itens.some(x=>x.meio==="vr")?" O mercado da casa pago com VR entra igual: o VR de quem pagou cobriu a conta, e o outro devolve a parte dele em dinheiro, pela proporção da renda.":k.modo==="limite"?" Mercado pago com VR conta como pagamento só até a parte de quem usou.":k.modo==="fora"?" Mercado pago com VR fica fora do acerto.":"";
+  return "<div class='card'><h2>3. Acerto entre vocês</h2><div class='sub'>Cada gasto marcado como dividido é repartido pela renda: "+nA+" "+pct(A.share)+", "+nB+" "+pct(B.share)+". Quem pagou fica com crédito do valor inteiro, e cada um deve a sua parte."+vrTxt+" As fixas não entram aqui, elas já são acertadas pelo Pix de cada conta.</div>"+tbl+owe+expl+det+"</div>";
 }
 function projecao(k){
   const c=k.c;
@@ -637,7 +650,7 @@ function cartaoCard(k,quem){
     prox=futP.filter(x=>+fatura(x)===+dProx),depois=futP.filter(x=>+fatura(x)!==+dProx);
     return "<div><b>"+dot(p.id)+esc(first(p.nome))+(p.cartaoVenc?" · vence dia "+(p.cartaoVenc|0)+", fecha dia "+fechDe(p):"")+"</b><div class='grid' style='margin-top:6px'>"+
       st("Fatura deste mês"+(dEste?" ("+dm(dEste)+")":""),brl(sum(este)))+st("Já na próxima fatura"+(dProx?" ("+dm(dProx)+")":""),brl(sum(prox)))+"</div>"+
-      (este.length?"<div class='sub' style='font-size:.82rem'>Desta fatura: "+brl(sum(este.filter(x=>x.compartilhado!==false)))+" dividido e "+brl(sum(este.filter(x=>x.compartilhado===false)))+" pessoal.</div>":"")+(depois.length?"<div class='sub' style='font-size:.82rem'>Parcelas de compras deste mês em faturas seguintes: "+brl(sum(depois))+".</div>":"")+"</div>"}).join("");
+      (este.length?"<div class='sub' style='font-size:.82rem'>Desta fatura: "+brl(sum(este.filter(x=>x.compartilhado!==false)))+" dividido e "+brl(sum(este.filter(x=>x.compartilhado===false)))+" pessoal.</div>":"")+(depois.length?"<div class='sub' style='font-size:.82rem'>Já lançado para as faturas depois dessa: "+brl(sum(depois))+".</div>":"")+"</div>"}).join("");
   return "<div class='card'><div class='row'><h2>Cartão de crédito</h2><button class='x' data-go='lancar'>Lançar</button></div><div class='sub'>Gasto no cartão conta no mês em que a fatura vence, não no dia da compra.</div>"+rows+"</div>"}
 function caixaVrCard(k,id){const i=IDS.indexOf(id);if(i<0||!k.cxOn[i])return "";
   const p=P(id),nm=esc(first(p.nome)),cx=k.vrExtra[i],us=k.vrPessI[i],rest=cx-us,pad0=num(S.ajustes.vrRendaFixo),mudou=Math.abs(cx-Math.min(pad0,num(p.vr)))>0.004;
@@ -761,13 +774,16 @@ function renderLancar(k){
   const nGF=id=>todos.filter(x=>x.tipo!=="acerto"&&x.quem===id).length;
   $("#gFiltro").innerHTML=segHTML([{k:"todos",n:"Todos ("+todos.filter(x=>x.tipo!=="acerto").length+")"}].concat(pessoas().map(p=>({k:p.id,h:dot(p.id)+esc(first(p.nome))+" ("+nGF(p.id)+")"}))),GF,"gfiltro");
   const list=todos.filter(passaGF).sort((a,b)=>(b.data||"").localeCompare(a.data||"")||(b.criado||0)-(a.criado||0));
-  const gF=k.g.filter(passaGF);
-  $("#gTotal").textContent=GF==="todos"?brl(sum(k.g)):first(P(GF).nome)+" pagou "+brl(sum(gF))+" de "+brl(sum(k.g));
+  if(!["tudo","dividido","pessoal","vr"].includes(GT))GT="tudo";
+  const daP=k.g.filter(passaGP),tt=t=>sum(daP.filter(x=>tipoG(x)===t));
+  $("#gFiltroT").innerHTML=segHTML([{k:"tudo",n:"Tudo "+brl(sum(daP))},{k:"dividido",n:"Dividido "+brl(tt("dividido"))},{k:"pessoal",n:"Pessoal "+brl(tt("pessoal"))},{k:"vr",n:"VR "+brl(tt("vr"))}],GT,"gfiltrot");
+  const gF=k.g.filter(passaGF),quemTxt=GF==="todos"?"Vocês":first(P(GF).nome),tipoTxt={tudo:"",dividido:" em gastos divididos",pessoal:" em gastos pessoais (fora do VR)",vr:" no VR"}[GT];
+  $("#gTotal").textContent=GF==="todos"&&GT==="tudo"?brl(sum(k.g)):quemTxt+": "+brl(sum(gF))+tipoTxt+" (de "+brl(sum(k.g))+" no mês)";
   $("#gLista").innerHTML=list.length?list.map(x=>{
     if(x.tipo==="acerto")return "<div class='item gi'><div class='grow'><div class='t'>Acerto: "+esc(first(P(x.quem).nome))+" → "+esc(first(P(x.para).nome))+"</div><div class='m'>"+dm(parseD(x.data))+"</div></div><span class='pill mute'>transferência</span><b>"+brl(x.valor)+"</b><div class='acts'><button class='x' data-del-g='"+esc(x.id)+"'>Apagar</button></div></div>";
     return "<div class='item gi'><div class='grow'><div class='t'>"+esc(x.desc)+"</div><div class='m'>"+dot(x.quem)+esc(first(P(x.quem).nome))+" pagou · "+(x.parc?"comprou "+dm(parseD(x.dataCompra))+" · "+x.parcelas+"x, total "+brl(x.valorTotal):dm(parseD(x.data)))+" · "+esc(catName(x.categoria))+"</div></div>"+
     "<div style='display:flex;gap:6px;flex-wrap:wrap'>"+(x.meio==="vr"?"<span class='pill vr'>VR</span>":"")+(x.meio==="cartao"?"<span class='pill next'>cartão"+(fatura(x)?" · vence "+dm(fatura(x)):"")+"</span>":"")+(x.compartilhado===false?"<span class='pill mute'>pessoal</span>":"<span class='pill ok'>dividido</span>")+"</div><b>"+brl(x.valor)+"</b>"+
-    "<div class='acts'><button class='x' data-edit-g='"+esc(gid(x))+"'>Editar</button><button class='x' data-del-g='"+esc(gid(x))+"'>"+(x.parc?"Apagar compra":"Apagar")+"</button></div></div>"}).join(""):"<div class='empty'>"+(GF==="todos"?"Nenhum gasto lançado neste ciclo ainda.":"Nenhum gasto de "+esc(first(P(GF).nome))+" neste ciclo.")+"</div>";
+    "<div class='acts'><button class='x' data-edit-g='"+esc(gid(x))+"'>Editar</button><button class='x' data-del-g='"+esc(gid(x))+"'>"+(x.parc?"Apagar compra":"Apagar")+"</button></div></div>"}).join(""):"<div class='empty'>"+(GF==="todos"&&GT==="tudo"?"Nenhum gasto lançado neste ciclo ainda.":"Nenhum gasto com esse filtro neste ciclo.")+"</div>";
   const fc=k.futCart.filter(passaGF).sort((a,b)=>(+fatura(a)-+fatura(b))||(b.data||"").localeCompare(a.data||""));
   $("#gFut").hidden=!fc.length;
   $("#gFutLista").innerHTML=fc.map(x=>"<div class='item gi'><div class='grow'><div class='t'>"+esc(x.desc)+"</div><div class='m'>"+dot(x.quem)+esc(first(P(x.quem).nome))+" · comprou "+dm(parseD(x.dataCompra||x.data))+(x.parc?" · "+x.parcelas+"x, total "+brl(x.valorTotal):"")+" · "+esc(catName(x.categoria))+"</div></div><span class='pill next'>vence "+dm(fatura(x))+"</span>"+(x.compartilhado===false?"<span class='pill mute'>pessoal</span>":"<span class='pill ok'>dividido</span>")+"<b>"+brl(x.valor)+"</b><div class='acts'><button class='x' data-edit-g='"+esc(gid(x))+"'>Editar</button><button class='x' data-del-g='"+esc(gid(x))+"'>"+(x.parc?"Apagar compra":"Apagar")+"</button></div></div>").join("");
@@ -909,6 +925,7 @@ document.addEventListener("click",async e=>{
   if(ds.gcat){G.cat=ds.gcat;if(!isVrCat(G.cat))G.meio="conta";return renderGForm()}
   if(ds.gmeio){G.meio=ds.gmeio;if(G.meio==="vr"&&!(num(P(G.quem).vr)>0)){const q=quemVr();if(q)G.quem=q.id}return renderGForm()}
   if(ds.gquem){G.quem=ds.gquem;return renderGForm()}
+  if(ds.gfiltrot){GT=ds.gfiltrot;try{localStorage.setItem("cc.gFiltroT",GT)}catch(_){}return renderLancar(calc())}
   if(ds.gfiltro){GF=ds.gfiltro;try{localStorage.setItem("cc.gFiltro",GF)}catch(_){}return renderLancar(calc())}
   if(ds.gcomp){G.comp=ds.gcomp==="1";return renderGForm()}
   if(ds.gpv){const v=money($("#gValor").value),n=G.parc;if(v>0&&n>1&&ds.gpv!==G.pv)$("#gValor").value=fmtIn(ds.gpv==="parcela"?valoresParc(v,n)[n-1]:Math.round(v*n*100)/100);G.pv=ds.gpv;return parcHint()}
