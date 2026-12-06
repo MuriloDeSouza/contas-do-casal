@@ -3,6 +3,9 @@
 Cada versão publicada fica guardada no GitHub numa branch própria (`versao/vX.Y.Z`).
 A versão em uso aparece no app, no fim da aba **Rendas e ajustes**.
 
+## v1.5.1 — 05/12/2026
+- **Mês, visão Casal:** nova ordem: Fechamento do mês, 1. Despesas fixas da casa, 2. Gastos lançados, 3. Acerto entre vocês, Cartão de crédito e, por último, Vale-refeição.
+
 ## v1.5.0 — 05/12/2026
 - **Mês, visão Casal:** o vale-refeição abre a página, mostrando o que vai para o Murilo (entra no salário dele na divisão, R$ 1.000) e o que vai para a casa (R$ 918), quanto do mercado já foi usado e quanto resta. Dá para mudar ali mesmo quanto do VR entra no salário neste mês.
 - **Mês, visão de cada pessoa:** explica por que as fixas pesam diferente para cada um (50/50 pesa mais para quem ganha menos; nas proporcionais a fatia da renda considerada é igual).

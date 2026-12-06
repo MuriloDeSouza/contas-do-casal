@@ -359,7 +359,7 @@ const gid=x=>x.orig||x.id;
 const DEFAJ={diaCiclo:5,vrModo:"pagamento",reservaLivre:0,vrRendaModo:"nao",vrRendaFixo:0};
 const S={ajustes:clone(DEFAJ),pessoas:clone(DEFP),fixas:[],objetivos:[],gastos:[],ciclos:{}};
 const IDS=["p1","p2"];
-const APP_VERSAO="1.5.0",APP_DATA="05/12/2026";
+const APP_VERSAO="1.5.1",APP_DATA="05/12/2026";
 let GF=(()=>{try{return localStorage.getItem("cc.gFiltro")||"todos"}catch(_){return "todos"}})();
 let GT=(()=>{try{return localStorage.getItem("cc.gFiltroT")||"tudo"}catch(_){return "tudo"}})();
 const tipoG=x=>x.tipo==="acerto"?"acerto":x.meio==="vr"?"vr":x.compartilhado===false?"pessoal":"dividido";
@@ -607,8 +607,8 @@ function mesCasal(k){
     row("Sobra depois de pagar tudo",f(m=>m.dinSobra),{bold:1,cls:v=>v<0?"bad":"good"})+
     row("Já lançado na próxima fatura",f(m=>m.proxFat?-m.proxFat:0),{sub:ind.filter(m=>m.proxD).map(m=>esc(first(m.p.nome))+" vence "+dm(m.proxD)).join(" · ")||"nada lançado ainda"})+
     (ind.some(m=>num(m.p.vr)>0)?sec("Vale-refeição")+row("Separado para refeições",f(m=>num(m.p.vr)>0?m.vrSep:null),{raw:1})+row("Gasto em refeições",f(m=>num(m.p.vr)>0?m.vrGasto:null),{raw:1})+row("Resta da caixa",f(m=>num(m.p.vr)>0?m.vrSep-m.vrGasto:null),{raw:1,bold:1,cls:v=>v<0?"bad":"good"})+row("Mercado da casa pago com VR",f(m=>num(m.p.vr)>0?m.vrCasa:null),{raw:1}):"");
-  const quadro="<div class='card'><h2>Fechamento do mês</h2><div class='sub'>Quanto sobra para cada um depois de pagar as fixas, a fatura do cartão deste mês, o débito e o acerto. Só o que já foi lançado, sem projeção. O VR fica separado, embaixo.</div><div style='overflow-x:auto'><table style='width:100%;border-collapse:collapse;font-size:.88rem'><thead>"+head+"</thead><tbody>"+body+"</tbody></table></div></div>";
-  return vrTopo(k)+quadro+fixasDiv(k)+gastosDiv(k)+acertoCard(k)+cartaoCard(k);
+  const quadro="<div class='card'><h2>Fechamento do mês</h2><div class='sub'>Quanto sobra para cada um depois de pagar as fixas, a fatura do cartão deste mês, o débito e o acerto. Só o que já foi lançado, sem projeção. O VR fica separado, no fim do quadro e no card do vale-refeição.</div><div style='overflow-x:auto'><table style='width:100%;border-collapse:collapse;font-size:.88rem'><thead>"+head+"</thead><tbody>"+body+"</tbody></table></div></div>";
+  return quadro+fixasDiv(k)+gastosDiv(k)+acertoCard(k)+cartaoCard(k)+vrTopo(k);
 }
 const totFixC=()=>sum(S.fixas.filter(f=>f.compartilhada!==false));
 function diffTxt(v){if(Math.abs(v)<0.5)return "<span class='good'>na medida certa</span>";return v>0?"<span class='good'>"+brl(v)+" a mais que a parte</span>":"<span class='bad'>"+brl(-v)+" a menos que a parte</span>"}
